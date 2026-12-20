@@ -2,47 +2,38 @@
 
 ## 卷与端口
 
-标准 Compose 使用以下容器路径：
+**冒号左边是 NAS 上的实际目录，右边是字幕云在容器里看到的目录。** 多个媒体目录用不同的容器路径；从旧版升级时尽量保留原路径和主机端口。
 
-| 容器路径 | 用途 |
-| --- | --- |
-| `/config` | 配置、升级快照和 `/config/v4` 数据 |
-| `/cache` | 缓存 |
-| `/output` | 输出 |
-| `/mnt/media` | 默认媒体目录 |
-
-定稿模板默认挂载 `/config` 与 `/cache`，`/mnt/media`、`/output`、`/strm` 按需启用。多个自定义顶层媒体挂载可继续使用，例如 `/mnt/115` 与 `/strm`：
-
-```yaml
+~~~yaml
 volumes:
+  - ./config:/config
+  - ./cache:/cache
   - ./media:/mnt/media
   - ./media-115:/mnt/115
-  - ./strm:/strm
   - ./output:/output
-  - ./cache:/cache
-  - ./config:/config
-```
+  - ./strm:/strm
+~~~
 
-主机目录按实际部署设置；容器内路径必须与原 3.x 一致。不要将真实生产路径、域名、媒体名称或字幕内容提交到公开仓库。
-
-`/config` 所在卷必须支持 `0600` 与 `0700` 权限，不支持纯 SMB 或 FAT 挂载。
+| 路径 | 用途 |
+| --- | --- |
+| /config | 配置、升级快照和数据库。需要支持 POSIX 权限。 |
+| /cache | 缓存。 |
+| /mnt/media、/mnt/115 | 两个媒体来源示例。 |
+| /output、/strm | 字幕输出、STRM 文件目录。 |
 
 ## Emby STRM HTTP/HTTPS 直链
 
-4.0 支持 Emby STRM 通用 HTTP/HTTPS 直链，但必须显式配置安全白名单。白名单环境变量可按需自行加入 Compose 的 `environment` 列表，未加入时保持定稿模板不变：
+STRM 文件里是链接，不等于视频本身已挂载。要让字幕云读取 Emby 的 HTTP/HTTPS 直链，需要把信任的站点加入白名单。下面都是示例域名：
 
-```yaml
+~~~yaml
 environment:
   - TZ=Asia/Shanghai
-  - SUBTITLE_V4_STRM_ORIGINS=https://your-media.example.com
-  - SUBTITLE_V4_STRM_REDIRECT_ORIGINS=https://your-cdn.example.com
-```
+  - SUBTITLE_V4_STRM_ORIGINS=https://media.example.com
+  - SUBTITLE_V4_STRM_REDIRECT_ORIGINS=https://cdn.example.com
+~~~
 
-- `SUBTITLE_V4_STRM_ORIGINS`：允许读取的源站。
-- `SUBTITLE_V4_STRM_REDIRECT_ORIGINS`：允许重定向到的源站。
-- 只添加实际使用且信任的源站，不要在公开配置中写入令牌或个人媒体地址。
-- HTTPS 反向代理下，管理员登录自动使用 `Secure` Cookie。
+第一项允许字幕云访问源站，第二项允许跳转到指定 CDN；只有真的存在跳转才需要配置后者。只加自己信任的站点，不要把账号、Token 或带凭据的地址贴到公开问题单。
 
 ## Emby 后台任务默认策略
 
-Emby 插件后台任务默认仅走自有设备，不隐式触发付费云端 Modal。原有 Emby 插件令牌会在升级中保留，公开排障时不要泄露令牌。
+Emby 插件后台任务默认只走自有设备，不会因为后台任务隐式触发付费 Modal。公开排障时不要泄露插件令牌。
